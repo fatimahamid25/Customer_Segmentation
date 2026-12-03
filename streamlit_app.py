@@ -1,17 +1,17 @@
-
 import streamlit as st
 import pandas as pd
+import numpy as np
 import joblib
 from pathlib import Path
 from textwrap import dedent
 
-# =====================================================
-# 1. PAGE CONFIGURATION
-# =====================================================
+# ==========================================================
+# CUSTOMER IQ - CUSTOMER SEGMENTATION PLATFORM
+# ==========================================================
 
 st.set_page_config(
-    page_title="Customer IQ | Customer Analytics",
-    page_icon="🌿",
+    page_title="Customer IQ | Intelligence Platform",
+    page_icon="◈",
     layout="wide",
     initial_sidebar_state="expanded"
 )
@@ -19,9 +19,9 @@ st.set_page_config(
 BASE_DIR = Path(__file__).resolve().parent
 
 
-# =====================================================
-# 2. LOAD TRAINED MODEL
-# =====================================================
+# ==========================================================
+# 1. LOAD TRAINED MODEL
+# ==========================================================
 
 @st.cache_resource
 def load_model():
@@ -36,7 +36,7 @@ def load_model():
     if len(columns) != model.means_.shape[1]:
         raise ValueError("Feature columns do not match GMM model.")
 
-    return model, scaler, columns
+    return model, scaler, list(columns)
 
 
 try:
@@ -44,14 +44,18 @@ try:
 
 except Exception as e:
     st.error(f"Model loading error: {e}")
+    st.info(
+        "Make sure all three model files are in "
+        "the same folder as streamlit_app.py."
+    )
     st.stop()
 
 
-# =====================================================
-# 3. CUSTOMER SEGMENT INFORMATION
-# =====================================================
+# ==========================================================
+# 2. CUSTOMER SEGMENTS
+# ==========================================================
 
-segments = {
+SEGMENTS = {
     0: "Mature, Budget-Conscious",
     1: "Older, High-Value",
     2: "Younger, Low-Spending",
@@ -60,15 +64,17 @@ segments = {
     5: "Older, Premium-Spending"
 }
 
-descriptions = {
+DESCRIPTIONS = {
     0: "Mature customers who generally demonstrate low or average spending.",
-    1: "Older customers with a strong preference for high spending.",
+    1: "Older customers with a stronger tendency toward high spending.",
     2: "Younger customers who generally demonstrate low spending.",
     3: "Middle-aged customers with mostly low or average spending.",
     4: "Younger customers with consistently low spending.",
-    5: "Older customers with a relatively higher proportion of premium spending."
+    5: "Older customers with relatively higher premium spending."
 }
 
+
+# Existing cluster summaries from your previous dashboard
 profiles = pd.DataFrame({
     "Cluster": [f"Cluster {i}" for i in range(6)],
     "Average Age": [43.01, 51.10, 37.23, 41.75, 34.95, 55.98],
@@ -82,23 +88,30 @@ profiles = pd.DataFrame({
 cluster_counts = [949, 599, 688, 699, 2989, 2144]
 
 
-# =====================================================
-# 4. MODEL ENCODING
-# =====================================================
+# ==========================================================
+# 3. FEATURE ENCODING
+# ==========================================================
 
-CATEGORICAL_FEATURES = {
+# Matches your saved 22 model features.
+# Reference categories are represented by all-zero dummy values.
+
+CATEGORY_MAP = {
+
     "Gender": {
         "Female": None,
         "Male": "Gender_Male"
     },
+
     "Ever_Married": {
         "No": None,
         "Yes": "Ever_Married_Yes"
     },
+
     "Graduated": {
         "No": None,
         "Yes": "Graduated_Yes"
     },
+
     "Profession": {
         "Artist": None,
         "Doctor": "Profession_Doctor",
@@ -110,11 +123,13 @@ CATEGORICAL_FEATURES = {
         "Lawyer": "Profession_Lawyer",
         "Marketing": "Profession_Marketing"
     },
+
     "Spending_Score": {
         "Average": None,
         "High": "Spending_Score_High",
         "Low": "Spending_Score_Low"
     },
+
     "Var_1": {
         "Cat_1": None,
         "Cat_2": "Var_1_Cat_2",
@@ -127,66 +142,79 @@ CATEGORICAL_FEATURES = {
 }
 
 
-# =====================================================
-# 5. CUSTOM CSS
-# =====================================================
+# ==========================================================
+# 4. PREMIUM DESIGN / CUSTOM CSS
+# ==========================================================
 
 st.markdown("""
 <style>
 
-/* MAIN APP */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+    --black: #050709;
+    --dark: #090E13;
+    --panel: #101820;
+    --panel2: #131F29;
+    --green: #00E676;
+    --blue: #168BFF;
+    --teal: #00D6C9;
+    --white: #F1F5F9;
+    --muted: #8999A8;
+    --border: rgba(0, 214, 201, 0.18);
+}
 
 .stApp {
-    background: #E0F2EC;
-    color: #183E40;
-    font-family: "Segoe UI", sans-serif;
+    background:
+        radial-gradient(circle at 85% 5%,
+        rgba(0, 230, 118, 0.08), transparent 25%),
+        radial-gradient(circle at 10% 90%,
+        rgba(22, 139, 255, 0.07), transparent 28%),
+        #050709;
+    color: var(--white);
+    font-family: 'Inter', sans-serif;
 }
 
 [data-testid="stHeader"] {
-    background: transparent;
+    background: rgba(5, 7, 9, 0.95);
 }
 
 .block-container {
-    max-width: 1550px;
-    padding: 2rem 2rem 3rem 2rem;
+    max-width: 1500px;
+    padding-top: 2rem;
+    padding-bottom: 3rem;
 }
 
 /* SIDEBAR */
 
 [data-testid="stSidebar"] {
-    background: #103A3C;
-    border-right: 1px solid #28585A;
+    background: #080D12;
+    border-right: 1px solid var(--border);
 }
 
 [data-testid="stSidebar"] * {
-    color: #E9F6F1;
+    color: #DCE5EB;
 }
 
 [data-testid="stSidebar"] [data-testid="stRadio"] label {
     padding: 10px 12px;
-    border-radius: 10px;
-    margin-bottom: 5px;
-    transition: background 0.2s ease;
+    border-radius: 9px;
+    transition: all 0.2s ease;
 }
 
 [data-testid="stSidebar"] [data-testid="stRadio"] label:hover {
-    background: #194D4D;
-}
-
-[data-testid="stSidebar"] [data-testid="stRadio"] label p {
-    color: #E9F6F1 !important;
-    font-weight: 600;
+    background: #14232B;
 }
 
 /* HEADINGS */
 
 h1, h2, h3, h4 {
-    color: #183E40 !important;
-    font-weight: 750 !important;
+    color: #F1F5F9 !important;
 }
 
-p {
-    color: #64817C;
+p, li {
+    color: #A7B5C2;
     line-height: 1.7;
 }
 
@@ -195,257 +223,274 @@ p {
 .hero {
     background: linear-gradient(
         120deg,
-        #103A3C,
-        #176B66,
-        #269786
+        #0B1117,
+        #10251F,
+        #0C2630
     );
-    padding: 34px;
-    border-radius: 19px;
-    margin-bottom: 26px;
-    box-shadow: 0 8px 24px rgba(16,58,60,0.12);
+    border: 1px solid rgba(0, 214, 201, 0.3);
+    border-radius: 20px;
+    padding: 38px;
+    margin-bottom: 25px;
+    box-shadow: 0 15px 45px rgba(0,0,0,0.35);
 }
 
-.hero .eyebrow {
-    color: #A5E5CE;
-    font-size: 11px;
+.hero-kicker {
+    color: #00E676;
+    font-size: 10px;
     font-weight: 800;
-    letter-spacing: 2px;
-    margin-bottom: 14px;
+    letter-spacing: 2.5px;
+    margin-bottom: 13px;
 }
 
 .hero h1 {
-    color: white !important;
-    font-size: 34px;
+    color: #FFFFFF !important;
+    font-size: clamp(28px, 3.5vw, 44px);
+    font-weight: 800;
     margin: 0 0 10px 0;
 }
 
 .hero p {
-    color: #D2EDE4 !important;
-    font-size: 15px;
+    color: #A9BAC7 !important;
+    font-size: 14px;
 }
 
-/* METRICS */
+/* KPI CARDS */
 
-[data-testid="stMetric"] {
-    background: #F0F9F5;
-    border: 1px solid #C8E5D9;
+.kpi {
+    background: linear-gradient(145deg, #111B23, #0B1117);
+    border: 1px solid rgba(22, 139, 255, 0.2);
     border-radius: 15px;
-    padding: 19px;
-    box-shadow: 0 4px 14px rgba(16,58,60,0.04);
+    padding: 20px;
+    min-height: 115px;
+    transition: all 0.25s ease;
 }
 
-[data-testid="stMetricLabel"] {
-    color: #64817C !important;
+.kpi:hover {
+    border-color: #00E676;
+    box-shadow: 0 0 20px rgba(0,230,118,0.08);
+    transform: translateY(-3px);
 }
 
-[data-testid="stMetricValue"] {
-    color: #16796E !important;
-    font-weight: 750;
+.kpi-label {
+    color: #8FA3B3;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
 }
 
-/* PANELS */
+.kpi-value {
+    color: #00E676;
+    font-size: 29px;
+    font-weight: 800;
+    margin-top: 10px;
+}
+
+.kpi-note {
+    color: #168BFF;
+    font-size: 11px;
+    margin-top: 4px;
+}
+
+/* GENERAL PANELS */
 
 .panel {
-    background: #F0F9F5;
-    border: 1px solid #C8E5D9;
+    background: #0D151C;
+    border: 1px solid rgba(0,214,201,0.15);
     border-radius: 16px;
     padding: 22px;
     margin-bottom: 14px;
-    box-shadow: 0 5px 18px rgba(16,58,60,0.04);
-}
-
-.panel-title {
-    color: #183E40;
-    font-size: 16px;
-    font-weight: 750;
-    margin-bottom: 8px;
-}
-
-.panel-description {
-    color: #64817C;
-    font-size: 13px;
-    line-height: 1.8;
-}
-
-/* STREAMLIT BORDERED CONTAINERS */
-
-[data-testid="stVerticalBlockBorderWrapper"] {
-    background: #F0F9F5;
-    border: 1px solid #C8E5D9 !important;
-    border-radius: 16px !important;
-    box-shadow: 0 5px 18px rgba(16,58,60,0.04);
-}
-
-[data-testid="stVerticalBlockBorderWrapper"] p {
-    color: #527872 !important;
-    font-size: 14px;
-    line-height: 1.8;
-}
-
-[data-testid="stVerticalBlockBorderWrapper"] h3,
-[data-testid="stVerticalBlockBorderWrapper"] h4 {
-    color: #183E40 !important;
-    font-weight: 750 !important;
 }
 
 /* SEGMENT CARDS */
 
 .segment-card {
-    background: #F0F9F5;
-    border: 1px solid #C8E5D9;
+    background: linear-gradient(145deg, #111D24, #0A1117);
+    border: 1px solid rgba(0,214,201,0.18);
     border-radius: 15px;
-    padding: 20px;
-    min-height: 155px;
+    padding: 21px;
+    min-height: 160px;
     margin-bottom: 12px;
-    box-shadow: 0 5px 18px rgba(16,58,60,0.04);
+    transition: all 0.25s ease;
 }
 
-.segment-number {
-    color: #239782;
-    font-size: 11px;
+.segment-card:hover {
+    border-color: #00E676;
+    box-shadow: 0 0 20px rgba(0,230,118,0.09);
+    transform: translateY(-3px);
+}
+
+.segment-tag {
+    color: #168BFF;
+    font-size: 10px;
     font-weight: 800;
-    letter-spacing: 1px;
-    margin-bottom: 10px;
+    letter-spacing: 1.5px;
 }
 
 .segment-name {
-    color: #183E40;
-    font-size: 16px;
-    font-weight: 750;
-    margin-bottom: 9px;
+    color: #FFFFFF;
+    font-size: 17px;
+    font-weight: 700;
+    margin: 12px 0 8px;
 }
 
-.segment-description {
-    color: #64817C;
+.segment-desc {
+    color: #9AAAB7;
     font-size: 12px;
     line-height: 1.7;
 }
 
 /* PREDICTION RESULT */
 
-.result-card {
-    background: linear-gradient(
-        120deg,
-        #D0EEE2,
-        #EAF8F1
-    );
-    border: 1px solid #A8DCC7;
-    border-left: 5px solid #269782;
-    padding: 25px;
-    border-radius: 14px;
-    margin: 20px 0;
+.result {
+    background: linear-gradient(110deg, #0D241A, #0B202A);
+    border: 1px solid rgba(0,230,118,0.4);
+    border-left: 5px solid #00E676;
+    border-radius: 16px;
+    padding: 26px;
+    margin: 16px 0;
+    box-shadow: 0 0 25px rgba(0,230,118,0.06);
 }
 
 .result-label {
-    color: #438477;
-    font-size: 11px;
+    color: #00E676;
+    font-size: 10px;
     font-weight: 800;
-    letter-spacing: 1.5px;
+    letter-spacing: 2px;
 }
 
-.result-title {
-    color: #155E55;
-    font-size: 25px;
-    font-weight: 750;
-    margin-top: 8px;
+.result-name {
+    color: #FFFFFF;
+    font-size: 28px;
+    font-weight: 800;
+    margin-top: 9px;
 }
 
-/* NOTICE BAR */
+/* NOTICE */
 
-.notice {
-    background: #F0F9F5;
-    border: 1px solid #C8E5D9;
-    border-left: 5px solid #239782;
-    border-radius: 13px;
-    padding: 18px 22px;
-    margin-top: 18px;
-    color: #285B55;
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 1.7;
-    box-shadow: 0 4px 14px rgba(16,58,60,0.04);
+.note {
+    background: rgba(22,139,255,0.07);
+    border: 1px solid rgba(22,139,255,0.3);
+    border-radius: 12px;
+    padding: 15px;
+    color: #A9D4FF;
+    font-size: 13px;
 }
 
-.notice p {
-    color: #285B55 !important;
-    margin: 0 !important;
+/* METRICS */
+
+[data-testid="stMetric"] {
+    background: #101820;
+    border: 1px solid var(--border);
+    padding: 16px;
+    border-radius: 14px;
+}
+
+[data-testid="stMetricLabel"] {
+    color: #A0B0BD !important;
+}
+
+[data-testid="stMetricValue"] {
+    color: #00E676 !important;
 }
 
 /* BUTTONS */
 
 .stButton > button,
 .stFormSubmitButton > button {
-    background: #177D70;
-    color: white;
+    background: linear-gradient(100deg, #00B96B, #00D6C9);
+    color: #030907;
     border: none;
     border-radius: 10px;
-    min-height: 44px;
-    font-weight: 700;
-    transition: all 0.2s ease-in-out;
+    min-height: 45px;
+    font-weight: 800;
+    transition: all 0.2s ease;
 }
 
 .stButton > button:hover,
 .stFormSubmitButton > button:hover {
-    background: #105F58;
-    color: white;
+    background: #00E676;
+    color: #000000;
+    box-shadow: 0 0 18px rgba(0,230,118,0.25);
     transform: translateY(-2px);
-    box-shadow: 0 5px 14px rgba(23,125,112,0.18);
 }
 
 /* INPUTS */
 
+[data-testid="stTextInput"] label,
 [data-testid="stSelectbox"] label,
 [data-testid="stNumberInput"] label {
-    color: #285B55 !important;
-    font-weight: 650;
+    color: #C5D1DC !important;
 }
 
-/* DATAFRAMES */
+[data-baseweb="select"] > div,
+[data-testid="stNumberInput"] input {
+    background: #101820;
+    border-color: #263D49;
+    color: #FFFFFF;
+}
+
+/* DATA TABLES */
 
 [data-testid="stDataFrame"] {
-    border: 1px solid #C8E5D9;
+    border: 1px solid var(--border);
     border-radius: 12px;
-    overflow: hidden;
 }
-
-/* DIVIDERS */
 
 hr {
-    border-color: #C8E5D9;
+    border-color: rgba(0,214,201,0.2);
 }
 
-/* ALERTS */
-
-[data-testid="stAlert"] {
-    border-radius: 12px;
+footer {
+    visibility: hidden;
 }
+
 
 </style>
 """, unsafe_allow_html=True)
 
 
-# =====================================================
-# 6. REUSABLE FUNCTIONS
-# =====================================================
+# ==========================================================
+# 5. REUSABLE FUNCTIONS
+# ==========================================================
 
-def render_html(html):
-    """
-    Remove Python indentation before rendering HTML.
-    This prevents HTML from appearing as a black code block.
-    """
-    st.markdown(
-        dedent(html).strip(),
-        unsafe_allow_html=True
-    )
+def render_html(content):
+    st.html(dedent(content).strip())
 
 
-def show_hero(eyebrow, heading, subtitle):
+def show_hero(kicker, title, subtitle):
 
     render_html(f"""
     <div class="hero">
-        <div class="eyebrow">{eyebrow}</div>
-        <h1>{heading}</h1>
+
+        <div class="hero-kicker">
+            {kicker}
+        </div>
+
+        <h1>{title}</h1>
+
         <p>{subtitle}</p>
+
+    </div>
+    """)
+
+
+def show_kpi(label, value, note=""):
+
+    render_html(f"""
+    <div class="kpi">
+
+        <div class="kpi-label">
+            {label}
+        </div>
+
+        <div class="kpi-value">
+            {value}
+        </div>
+
+        <div class="kpi-note">
+            {note}
+        </div>
+
     </div>
     """)
 
@@ -454,22 +499,26 @@ def show_segment_card(cluster):
 
     render_html(f"""
     <div class="segment-card">
-        <div class="segment-number">
-            CUSTOMER GROUP 0{cluster + 1}
+
+        <div class="segment-tag">
+            CUSTOMER GROUP · 0{cluster + 1}
         </div>
+
         <div class="segment-name">
-            {segments[cluster]}
+            {SEGMENTS[cluster]}
         </div>
-        <div class="segment-description">
-            {descriptions[cluster]}
+
+        <div class="segment-desc">
+            {DESCRIPTIONS[cluster]}
         </div>
+
     </div>
     """)
 
 
-# =====================================================
-# 7. CUSTOMER PREDICTION FUNCTION
-# =====================================================
+# ==========================================================
+# 6. CUSTOMER PREDICTION FUNCTION
+# ==========================================================
 
 def predict_customer(customer):
 
@@ -479,20 +528,24 @@ def predict_customer(customer):
         columns=feature_columns
     )
 
-    numerical = [
-        "Age",
-        "Work_Experience",
-        "Family_Size"
-    ]
+    # Numerical features
 
-    for column in numerical:
+    numerical_values = {
+        "Age": float(customer["Age"]),
+        "Work_Experience": float(customer["Work_Experience"]),
+        "Family_Size": float(customer["Family_Size"])
+    }
+
+    for column, value in numerical_values.items():
 
         if column not in encoded.columns:
             raise ValueError(f"Missing feature: {column}")
 
-        encoded.at[0, column] = float(customer[column])
+        encoded.at[0, column] = value
 
-    for feature, mapping in CATEGORICAL_FEATURES.items():
+    # Categorical encoding
+
+    for feature, mapping in CATEGORY_MAP.items():
 
         value = customer[feature]
 
@@ -510,37 +563,61 @@ def predict_customer(customer):
 
             encoded.at[0, dummy_column] = 1.0
 
+    # Scaling
+
     scaled = scaler.transform(encoded)
+
+    # GMM probability prediction
 
     probabilities = gmm.predict_proba(scaled)[0]
 
-    cluster = int(probabilities.argmax())
+    cluster = int(np.argmax(probabilities))
 
     return cluster, probabilities
 
 
-# =====================================================
-# 8. SIDEBAR NAVIGATION
-# =====================================================
+# ==========================================================
+# 7. SIDEBAR NAVIGATION
+# ==========================================================
 
 with st.sidebar:
 
     render_html("""
-    <div style="padding:18px 5px 25px 5px;">
-        <div style="font-size:25px;font-weight:850;color:white;">
-            ◈ CUSTOMER IQ
-        </div>
-        <div style="color:#A5D9C9;font-size:10px;
-        letter-spacing:2px;margin-top:6px;">
-            CUSTOMER INTELLIGENCE
-        </div>
-    </div>
-    """)
+    <div style="padding:15px 4px 24px">
 
-    render_html("""
-    <div style="color:#9ACDBD;font-size:10px;
-    letter-spacing:1.5px;margin-bottom:10px;">
-        MAIN MENU
+        <div style="
+            font-size:25px;
+            font-weight:800;
+            color:#F1F7F3;
+        ">
+            ◈ CUSTOMER <span style="color:#62D6BA">IQ</span>
+        </div>
+
+        <div style="
+            font-size:9px;
+            letter-spacing:2px;
+            color:#91B7B1;
+            margin-top:7px;
+        ">
+            CUSTOMER INTELLIGENCE PLATFORM
+        </div>
+
+    </div>
+
+    <div style="
+        height:1px;
+        background:rgba(128,183,177,.2);
+        margin-bottom:20px;
+    "></div>
+
+    <div style="
+        font-size:10px;
+        letter-spacing:1.8px;
+        color:#8BBEB2;
+        font-weight:700;
+        margin-bottom:8px;
+    ">
+        WORKSPACE
     </div>
     """)
 
@@ -550,7 +627,7 @@ with st.sidebar:
             "Dashboard",
             "Customer Prediction",
             "Segment Explorer",
-            "Model Details",
+            "Model Insights",
             "Model Performance",
             "Dataset Explorer",
             "About Project"
@@ -560,56 +637,78 @@ with st.sidebar:
 
     st.markdown("---")
 
-    render_html("""
-    <div style="background:#194D4D;padding:16px;border-radius:12px;">
-        <div style="font-size:10px;color:#A5D9C9;letter-spacing:1px;">
+    render_html(f"""
+    <div class="panel" style="padding:15px;margin-top:10px">
+
+        <div style="
+            font-size:9px;
+            letter-spacing:1.5px;
+            color:#91BDB3;
+        ">
             MODEL STATUS
         </div>
-        <div style="font-size:15px;font-weight:700;color:white;margin-top:9px;">
-            ● GMM Model Active
-        </div>
-        <div style="font-size:11px;color:#C2DED6;margin-top:5px;">
-            Six customer components
-        </div>
-    </div>
-    """)
 
-    render_html("""
-    <div style="margin-top:30px;color:#9ACDBD;
-    font-size:10px;letter-spacing:1px;">
+        <div style="
+            font-size:14px;
+            font-weight:700;
+            color:#75E0BE;
+            margin-top:9px;
+        ">
+            ● GMM MODEL ACTIVE
+        </div>
+
+        <div style="
+            font-size:11px;
+            color:#AFC4C2;
+            margin-top:5px;
+        ">
+            {gmm.n_components} Gaussian components · {len(feature_columns)} features
+        </div>
+
+    </div>
+
+    <div style="
+        font-size:9px;
+        letter-spacing:1.4px;
+        color:#769B98;
+        margin:22px 4px;
+    ">
         UNSUPERVISED MACHINE LEARNING
     </div>
     """)
 
 
-# =====================================================
-# 9. DASHBOARD
-# =====================================================
+# ==========================================================
+# 8. DASHBOARD
+# ==========================================================
 
 if page == "Dashboard":
 
     show_hero(
-        "CUSTOMER INTELLIGENCE PLATFORM",
-        "Customer Analytics Dashboard",
-        "Understand customer behaviour, discover patterns "
-        "and explore meaningful customer segments."
+        "CUSTOMER INTELLIGENCE · OVERVIEW",
+        "Know Your Customers Better.",
+        "A data-driven workspace to discover customer behaviour, explore segments and generate intelligent predictions."
     )
 
-    # Dashboard metrics
+    # KPI CARDS
 
-    c1, c2, c3, c4, c5 = st.columns(5)
+    cols = st.columns(4)
 
-    c1.metric("Total Customers", "8,068")
-    c2.metric("Customer Segments", "06")
-    c3.metric("Original Features", "09")
-    c4.metric("Encoded Features", len(feature_columns))
-    c5.metric("ML Algorithm", "GMM")
+    kpis = [
+        ("TOTAL CUSTOMERS", "8,068", "Dataset records"),
+        ("CUSTOMER SEGMENTS", "06", "GMM components"),
+        ("MODEL FEATURES", str(len(feature_columns)), "Encoded inputs"),
+        ("ALGORITHM", "GMM", "Unsupervised learning")
+    ]
+
+    for col, (label, value, note) in zip(cols, kpis):
+
+        with col:
+            show_kpi(label, value, note)
 
     st.write("")
 
-    # Distribution and model overview
-
-    left, right = st.columns([1.5, 1])
+    left, right = st.columns([1.45, 1], gap="large")
 
     with left:
 
@@ -624,76 +723,105 @@ if page == "Dashboard":
 
         st.bar_chart(
             distribution.set_index("Segment"),
-            color="#239782"
+            color="#20B99A"
         )
 
         st.caption(
-            "Number of customers assigned to each final cluster."
+            "Cluster counts carried over from your previous dashboard."
         )
 
     with right:
 
-        st.markdown("### Model Overview")
+        st.markdown("### Intelligence Engine")
 
-        with st.container(border=True):
+        render_html("""
+        <div class="panel">
 
-            st.markdown("#### Gaussian Mixture Model")
+            <div style="
+                font-size:11px;
+                color:#62D6BA;
+                letter-spacing:1.5px;
+                font-weight:700;
+            ">
+                GAUSSIAN MIXTURE MODEL
+            </div>
 
-            st.write(
-                "GMM is an unsupervised learning algorithm "
-                "that identifies customer groups using "
-                "probability distributions."
-            )
+            <div style="
+                font-size:23px;
+                color:#F0F6F2;
+                font-weight:700;
+                margin:12px 0 8px;
+            ">
+                Probability-Based Clustering
+            </div>
 
-        st.metric(
-            "Model Components",
-            gmm.n_components
-        )
+            <div style="
+                font-size:13px;
+                color:#AFC4C2;
+                line-height:1.8;
+            ">
+                GMM estimates how likely a customer is
+                to belong to each segment.
+            </div>
+
+        </div>
+        """)
 
         st.metric(
             "Model Convergence",
             "Successful" if gmm.converged_ else "Not converged"
         )
 
+        st.metric(
+            "Covariance Type",
+            gmm.covariance_type
+        )
+
     st.divider()
 
-    # Customer segment cards
+    st.markdown("### Explore Customer Segments")
 
-    st.markdown("### Explore Customer Groups")
+    c1, c2, c3 = st.columns(3)
 
-    for start in [0, 3]:
+    for col, cluster in zip(
+        [c1, c2, c3],
+        [0, 1, 2]
+    ):
 
-        cols = st.columns(3)
+        with col:
+            show_segment_card(cluster)
 
-        for i, col in enumerate(cols):
+    c4, c5, c6 = st.columns(3)
 
-            with col:
-                show_segment_card(start + i)
+    for col, cluster in zip(
+        [c4, c5, c6],
+        [3, 4, 5]
+    ):
 
-    # Readable dashboard notice
+        with col:
+            show_segment_card(cluster)
 
-    render_html("""
-    <div class="notice">
-        Use Customer Prediction in the sidebar to enter a new customer
-        and identify their most likely segment.
-    </div>
-    """)
+    st.markdown(
+        '<div class="note">Start with <b>Customer Prediction</b> '
+        'to enter a new customer profile and discover their '
+        'most likely segment.</div>',
+        unsafe_allow_html=True
+    )
 
 
-# =====================================================
-# 10. CUSTOMER PREDICTION
-# =====================================================
+# ==========================================================
+# 9. CUSTOMER PREDICTION
+# ==========================================================
 
 elif page == "Customer Prediction":
 
     show_hero(
-        "INTELLIGENT CUSTOMER SEGMENTATION",
-        "Predict Customer Segment",
-        "Enter customer details to discover which customer group "
-        "the trained model assigns."
+        "PREDICTIVE CUSTOMER INTELLIGENCE",
+        "Discover a Customer's Segment.",
+        "Enter a customer profile and let the trained GMM estimate the most likely segment."
     )
 
-    st.markdown("### Enter Customer Information")
+    st.markdown("### Customer Profile")
 
     st.caption(
         "Complete all fields to generate a customer prediction."
@@ -701,7 +829,7 @@ elif page == "Customer Prediction":
 
     with st.form("customer_prediction_form"):
 
-        left, right = st.columns(2)
+        left, right = st.columns(2, gap="large")
 
         with left:
 
@@ -717,9 +845,9 @@ elif page == "Customer Prediction":
 
             age = st.number_input(
                 "Age",
-                18,
-                100,
-                25
+                min_value=18,
+                max_value=100,
+                value=30
             )
 
             graduated = st.selectbox(
@@ -745,10 +873,10 @@ elif page == "Customer Prediction":
         with right:
 
             experience = st.number_input(
-                "Work Experience",
-                0.0,
-                50.0,
-                2.0,
+                "Work Experience (Years)",
+                min_value=0.0,
+                max_value=50.0,
+                value=2.0,
                 step=1.0
             )
 
@@ -759,9 +887,9 @@ elif page == "Customer Prediction":
 
             family = st.number_input(
                 "Family Size",
-                1,
-                15,
-                3
+                min_value=1,
+                max_value=15,
+                value=3
             )
 
             var1 = st.selectbox(
@@ -778,7 +906,7 @@ elif page == "Customer Prediction":
             )
 
         submitted = st.form_submit_button(
-            "Generate Customer Prediction",
+            "✦ Generate Customer Intelligence",
             use_container_width=True
         )
 
@@ -800,37 +928,50 @@ elif page == "Customer Prediction":
 
             cluster, probabilities = predict_customer(customer)
 
-            probability = probabilities[cluster] * 100
+            confidence = probabilities[cluster] * 100
 
             st.divider()
 
             render_html(f"""
-            <div class="result-card">
+            <div class="result">
+
                 <div class="result-label">
-                    PREDICTED CUSTOMER SEGMENT
+                    MOST LIKELY CUSTOMER SEGMENT
                 </div>
-                <div class="result-title">
-                    {segments[cluster]}
+
+                <div class="result-name">
+                    {SEGMENTS[cluster]}
                 </div>
-                <p style="color:#47786C;">
-                    Assigned to Customer Cluster {cluster}
-                </p>
+
+                <div style="
+                    color:#C2E5D9;
+                    font-size:13px;
+                    margin-top:8px;
+                ">
+                    Cluster {cluster} · {DESCRIPTIONS[cluster]}
+                </div>
+
             </div>
             """)
 
-            a, b = st.columns(2)
+            a, b, c = st.columns(3)
 
             a.metric(
                 "Assigned Cluster",
-                cluster
+                f"Cluster {cluster}"
             )
 
             b.metric(
-                "Posterior Probability",
-                f"{probability:.2f}%"
+                "Membership Probability",
+                f"{confidence:.2f}%"
             )
 
-            st.markdown("### Customer Profile")
+            c.metric(
+                "Model Components",
+                gmm.n_components
+            )
+
+            st.markdown("### Customer Profile Summary")
 
             st.dataframe(
                 pd.DataFrame([customer]),
@@ -838,25 +979,37 @@ elif page == "Customer Prediction":
                 hide_index=True
             )
 
-            st.markdown("### Cluster Probability Distribution")
+            st.markdown("### Probability Across All Segments")
 
             probability_df = pd.DataFrame({
-                "Cluster": [
-                    f"Cluster {i}" for i in range(6)
+                "Segment": [
+                    f"Cluster {i}"
+                    for i in range(len(probabilities))
                 ],
-                "Probability (%)": probabilities * 100
-            })
-
-            st.bar_chart(
-                probability_df.set_index("Cluster"),
-                color="#239782"
+                "Membership Probability (%)": probabilities * 100
+            }).sort_values(
+                "Membership Probability (%)",
+                ascending=False
             )
 
-            st.success(descriptions[cluster])
+            st.bar_chart(
+                probability_df.set_index("Segment"),
+                color="#62D6BA"
+            )
+
+            st.dataframe(
+                probability_df.style.format({
+                    "Membership Probability (%)": "{:.2f}%"
+                }),
+                use_container_width=True,
+                hide_index=True
+            )
+
+            st.success(DESCRIPTIONS[cluster])
 
             st.caption(
-                "Posterior probability is the model's estimated "
-                "membership probability. It is not prediction accuracy."
+                "GMM membership probability is not model accuracy "
+                "or a guarantee of customer behaviour."
             )
 
         except Exception as e:
@@ -864,17 +1017,16 @@ elif page == "Customer Prediction":
             st.error(f"Prediction error: {e}")
 
 
-# =====================================================
-# 11. SEGMENT EXPLORER
-# =====================================================
+# ==========================================================
+# 10. SEGMENT EXPLORER
+# ==========================================================
 
 elif page == "Segment Explorer":
 
     show_hero(
-        "CUSTOMER GROUP ANALYSIS",
-        "Explore Customer Segments",
-        "Compare the demographic and spending characteristics "
-        "of the six customer groups."
+        "CUSTOMER GROUP INTELLIGENCE",
+        "Explore the Six Segments.",
+        "Compare customer profiles and understand spending behaviour across groups."
     )
 
     st.markdown("### Customer Segment Profiles")
@@ -899,7 +1051,7 @@ elif page == "Segment Explorer":
 
     st.bar_chart(
         spending_df,
-        color=["#368BA6", "#32A889", "#75B9A5"]
+        color=["#D6B56D", "#62B8B1", "#20B99A"]
     )
 
     st.divider()
@@ -910,7 +1062,7 @@ elif page == "Segment Explorer":
         "Select a customer group",
         range(6),
         format_func=lambda x: (
-            f"Cluster {x} — {segments[x]}"
+            f"Cluster {x} — {SEGMENTS[x]}"
         )
     )
 
@@ -935,50 +1087,66 @@ elif page == "Segment Explorer":
         f"{row['Family Size']:.1f}"
     )
 
+    st.markdown("### Spending Mix")
 
-# =====================================================
-# 12. MODEL DETAILS
-# =====================================================
+    mix = pd.DataFrame({
+        "Spending Category": ["Low", "Average", "High"],
+        "Customers (%)": [
+            row["Low Spending (%)"],
+            row["Average Spending (%)"],
+            row["High Spending (%)"]
+        ]
+    })
 
-elif page == "Model Details":
+    st.bar_chart(
+        mix.set_index("Spending Category"),
+        color="#20B99A"
+    )
+
+
+# ==========================================================
+# 11. MODEL INSIGHTS
+# ==========================================================
+
+elif page == "Model Insights":
 
     show_hero(
-        "MACHINE LEARNING MODEL",
-        "Model Details",
-        "Technical information about the trained "
-        "customer segmentation model."
+        "UNDER THE HOOD",
+        "The Model Behind the Segments.",
+        "Technical details of your saved Gaussian Mixture Model and preprocessing structure."
     )
 
     a, b, c = st.columns(3)
 
     a.metric("Algorithm", "GMM")
     b.metric("Components", gmm.n_components)
-    c.metric("Encoded Features", len(feature_columns))
-
-    st.divider()
+    c.metric("Input Features", len(feature_columns))
 
     st.markdown("### What is Gaussian Mixture Model?")
 
     with st.container(border=True):
 
-        st.markdown("#### Gaussian Mixture Model (GMM)")
-
         st.write(
-            "GMM is an unsupervised machine learning algorithm. "
-            "It assumes that data is generated from a mixture "
-            "of several Gaussian distributions."
+            "Gaussian Mixture Model is an unsupervised machine "
+            "learning algorithm that represents data as a mixture "
+            "of Gaussian probability distributions."
         )
 
         st.write(
-            "It estimates the probability that each customer "
-            "belongs to each cluster and assigns the customer "
-            "to the most likely cluster."
+            "Each Gaussian component represents a potential "
+            "customer cluster."
         )
 
-    st.markdown("### Model Configuration")
+        st.write(
+            "For a new customer, GMM calculates membership "
+            "probabilities for all components and assigns the "
+            "customer to the most likely cluster."
+        )
+
+    st.markdown("### Saved Model Configuration")
 
     configuration = pd.DataFrame({
-        "Parameter": [
+        "Property": [
             "Algorithm",
             "Learning Type",
             "Number of Components",
@@ -987,14 +1155,15 @@ elif page == "Model Details":
             "Encoded Features",
             "Scaling Method"
         ],
+
         "Value": [
             "Gaussian Mixture Model",
             "Unsupervised Learning",
             gmm.n_components,
             gmm.covariance_type,
-            gmm.converged_,
+            "Successful" if gmm.converged_ else "Not converged",
             len(feature_columns),
-            "StandardScaler"
+            type(scaler).__name__
         ]
     })
 
@@ -1006,46 +1175,96 @@ elif page == "Model Details":
 
     st.markdown("### Features Used by the Model")
 
-    st.write(feature_columns)
+    st.code(
+        ", ".join(feature_columns),
+        language="text"
+    )
+
+    st.markdown("### Prediction Pipeline")
+
+    steps = [
+        ("01", "Customer Input", "Collect demographic and behavioural details."),
+        ("02", "One-Hot Encoding", "Create the same 22-feature structure used during training."),
+        ("03", "Feature Scaling", "Apply the saved StandardScaler."),
+        ("04", "GMM Prediction", "Calculate probabilities for six components."),
+        ("05", "Segment Assignment", "Choose the component with the highest probability.")
+    ]
+
+    for number, title, description in steps:
+
+        render_html(f"""
+        <div class="panel" style="
+            padding:14px 18px;
+            display:flex;
+            gap:17px;
+            align-items:center;
+        ">
+
+            <div style="
+                font-size:17px;
+                font-weight:800;
+                color:#D6B56D;
+            ">
+                {number}
+            </div>
+
+            <div>
+
+                <div style="
+                    font-weight:700;
+                    color:#EAF1ED;
+                ">
+                    {title}
+                </div>
+
+                <div style="
+                    font-size:12px;
+                    color:#AFC4C2;
+                ">
+                    {description}
+                </div>
+
+            </div>
+
+        </div>
+        """)
 
 
-# =====================================================
-# 13. MODEL PERFORMANCE
-# =====================================================
+# ==========================================================
+# 12. MODEL PERFORMANCE
+# ==========================================================
 
 elif page == "Model Performance":
 
     show_hero(
-        "MODEL EVALUATION",
-        "Model Performance",
-        "Review the clustering evaluation and understand "
-        "how the final number of groups was selected."
+        "EVALUATION & VALIDATION",
+        "Measure the Clustering Results.",
+        "Review the recorded silhouette scores and the rationale for selecting six customer segments."
     )
-
-    st.markdown("### GMM Evaluation")
 
     a, b, c = st.columns(3)
 
-    a.metric("Selected Clusters", "6")
+    a.metric("Selected Components", "6")
+
     b.metric("Silhouette Score", "0.1731")
 
     c.metric(
-        "Convergence",
+        "GMM Convergence",
         "Successful" if gmm.converged_ else "Not converged"
     )
 
     st.divider()
 
-    st.markdown("### Silhouette Score Comparison")
-
     silhouette_df = pd.DataFrame({
+
         "Number of Clusters": [
-            "2 Clusters",
-            "3 Clusters",
-            "4 Clusters",
-            "5 Clusters",
-            "6 Clusters"
+            "2",
+            "3",
+            "4",
+            "5",
+            "6"
         ],
+
         "Silhouette Score": [
             0.2327,
             0.1109,
@@ -1055,9 +1274,11 @@ elif page == "Model Performance":
         ]
     })
 
+    st.markdown("### Silhouette Score Comparison")
+
     st.bar_chart(
         silhouette_df.set_index("Number of Clusters"),
-        color="#239782"
+        color="#20B99A"
     )
 
     st.dataframe(
@@ -1066,47 +1287,67 @@ elif page == "Model Performance":
         hide_index=True
     )
 
-    st.info(
-        "Two clusters achieved the highest silhouette score, "
-        "but produced a highly imbalanced grouping. Six clusters "
-        "were selected as a practical choice for more detailed "
-        "customer segmentation. The relatively low silhouette "
-        "score indicates that some customer groups overlap."
+    st.markdown(
+        '<div class="note">'
+        'Two clusters achieved the highest recorded silhouette score. '
+        'Six clusters were selected as a more detailed practical '
+        'segmentation. The relatively low six-cluster score indicates '
+        'that some customer groups overlap.'
+        '</div>',
+        unsafe_allow_html=True
     )
 
     st.markdown("### Understanding the Evaluation")
 
-    st.markdown("""
-    - **Silhouette Score:** Measures how well-separated clusters are.
-    - **GMM Convergence:** Indicates whether the model fitting process converged.
-    - **Cluster Balance:** Helps understand the distribution of customers.
-    """)
+    with st.container(border=True):
+
+        st.markdown("**Silhouette Score**")
+
+        st.write(
+            "Measures how similar a customer is to their "
+            "assigned cluster compared with other clusters."
+        )
+
+        st.markdown("**GMM Convergence**")
+
+        st.write(
+            "Indicates whether the model fitting process "
+            "reached its convergence condition."
+        )
+
+        st.markdown("**Cluster Balance**")
+
+        st.write(
+            "Helps understand how customer records are "
+            "distributed across different groups."
+        )
+
+    st.caption(
+        "These are the evaluation values recorded in your previous "
+        "dashboard. They are not recalculated during this session."
+    )
 
 
-# =====================================================
-# 14. DATASET EXPLORER
-# =====================================================
+# ==========================================================
+# 13. DATASET EXPLORER
+# ==========================================================
 
 elif page == "Dataset Explorer":
 
     show_hero(
-        "DATASET INFORMATION",
-        "Explore the Customer Dataset",
-        "Understand the dataset structure, features and "
-        "preprocessing performed before model training."
+        "DATA UNDERSTANDING",
+        "Explore the Customer Dataset.",
+        "Review dataset features, preprocessing and a preview of your original data."
     )
 
     a, b, c = st.columns(3)
 
-    a.metric("Total Records", "8,068")
+    a.metric("Dataset Records", "8,068")
     b.metric("Original Columns", "11")
     c.metric("Encoded Features", len(feature_columns))
 
-    st.divider()
-
-    st.markdown("### Dataset Features")
-
     feature_info = pd.DataFrame({
+
         "Feature": [
             "ID",
             "Gender",
@@ -1120,6 +1361,7 @@ elif page == "Dataset Explorer":
             "Var_1",
             "Segmentation"
         ],
+
         "Description": [
             "Customer identification number",
             "Customer gender",
@@ -1135,6 +1377,8 @@ elif page == "Dataset Explorer":
         ]
     })
 
+    st.markdown("### Dataset Feature Dictionary")
+
     st.dataframe(
         feature_info,
         use_container_width=True,
@@ -1143,113 +1387,101 @@ elif page == "Dataset Explorer":
 
     st.divider()
 
-    st.markdown("### Missing Values Before Preprocessing")
-
-    missing_df = pd.DataFrame({
-        "Feature": [
-            "Ever_Married",
-            "Graduated",
-            "Profession",
-            "Work_Experience",
-            "Family_Size",
-            "Var_1"
-        ],
-        "Missing Values": [
-            140,
-            78,
-            124,
-            829,
-            335,
-            76
-        ]
-    })
-
-    st.bar_chart(
-        missing_df.set_index("Feature"),
-        color="#239782"
-    )
-
-    st.dataframe(
-        missing_df,
-        use_container_width=True,
-        hide_index=True
-    )
-
-    st.divider()
-
-    st.markdown("### Preprocessing Summary")
+    st.markdown("### Preprocessing Workflow")
 
     preprocessing = [
-        "Removed the ID column because it does not describe customer behaviour.",
-        "Removed the Segmentation target label for unsupervised learning.",
-        "Filled missing numerical values using median imputation.",
-        "Filled missing categorical values using mode imputation.",
+        "Removed ID because it does not describe customer behaviour.",
+        "Excluded the original Segmentation label from unsupervised model inputs.",
+        "Handled missing numerical and categorical values during preprocessing.",
         "Applied one-hot encoding to categorical features.",
         "Applied StandardScaler to model inputs."
     ]
 
-    with st.container(border=True):
+    for i, step in enumerate(preprocessing, 1):
 
-        for i, step in enumerate(preprocessing, 1):
+        st.markdown(f"**{i:02d}.** {step}")
 
-            st.markdown(
-                f"**{i}.** {step}"
-            )
+    st.divider()
 
-    # Dataset preview if Train.csv exists
+    st.markdown("### Original Dataset Preview")
 
-    csv_paths = [
+    csv_candidates = [
         BASE_DIR / "Train.csv",
         BASE_DIR / "data" / "Train.csv"
     ]
 
     available_csv = next(
-        (path for path in csv_paths if path.exists()),
+        (path for path in csv_candidates if path.exists()),
         None
     )
 
     if available_csv:
 
-        st.divider()
-
-        st.markdown("### Dataset Preview")
-
         try:
 
             dataset = pd.read_csv(available_csv)
 
+            st.caption(
+                f"{len(dataset):,} records · "
+                f"{len(dataset.columns)} columns"
+            )
+
             st.dataframe(
-                dataset.head(20),
+                dataset.head(30),
                 use_container_width=True,
                 hide_index=True
             )
 
+            st.markdown("### Missing Values")
+
+            missing = (
+                dataset.isnull()
+                .sum()
+                .sort_values(ascending=False)
+            )
+
+            missing = missing[missing > 0]
+
+            if len(missing) > 0:
+
+                missing_df = missing.rename(
+                    "Missing Values"
+                ).to_frame()
+
+                st.dataframe(
+                    missing_df,
+                    use_container_width=True
+                )
+
+                st.bar_chart(missing_df)
+
+            else:
+
+                st.success("No missing values found.")
+
         except Exception as e:
 
-            st.warning(f"Could not read dataset: {e}")
+            st.warning(f"Dataset reading error: {e}")
 
     else:
 
         st.info(
-            "Place Train.csv in your project folder "
-            "to enable dataset preview."
+            "Place Train.csv in the same folder as "
+            "streamlit_app.py to enable the live dataset preview."
         )
 
 
-# =====================================================
-# 15. ABOUT PROJECT
-# =====================================================
+# ==========================================================
+# 14. ABOUT PROJECT
+# ==========================================================
 
 elif page == "About Project":
 
     show_hero(
-        "PROJECT INFORMATION",
-        "About Customer IQ",
-        "An unsupervised machine learning application "
-        "for understanding customer behaviour."
+        "PROJECT OVERVIEW",
+        "Customer IQ · Segmentation System.",
+        "An unsupervised machine learning project for discovering patterns in customer demographics and spending behaviour."
     )
-
-    # Project overview
 
     st.markdown("### Project Overview")
 
@@ -1258,28 +1490,28 @@ elif page == "About Project":
         st.markdown("#### Customer Segmentation System")
 
         st.write(
-            "Customer IQ is an unsupervised machine learning project "
-            "designed to analyze customer demographics and spending behaviour."
+            "Customer IQ is an unsupervised machine learning "
+            "project designed to analyze customer demographics "
+            "and spending behaviour."
         )
 
         st.write(
-            "The project uses K-Means, Hierarchical Clustering, DBSCAN "
-            "and Gaussian Mixture Model (GMM) to identify customer patterns."
+            "The project uses clustering algorithms to "
+            "identify customer patterns and groups."
         )
 
         st.write(
-            "After comparing the clustering results, GMM was selected "
-            "to create six customer segments."
+            "Gaussian Mixture Model was selected to create "
+            "six customer segments."
         )
 
         st.write(
-            "Users can explore customer groups, analyze their "
-            "characteristics and predict the segment of a new customer."
+            "Users can explore customer groups, analyze "
+            "their characteristics and predict the segment "
+            "of a new customer."
         )
 
     st.divider()
-
-    # Machine learning workflow
 
     st.markdown("### Machine Learning Workflow")
 
@@ -1300,13 +1532,9 @@ elif page == "About Project":
 
         for i, step in enumerate(workflow, 1):
 
-            st.markdown(
-                f"**{i:02d}.** {step}"
-            )
+            st.markdown(f"**{i:02d}.** {step}")
 
     st.divider()
-
-    # Technologies
 
     st.markdown("### Technologies Used")
 
@@ -1344,16 +1572,14 @@ elif page == "About Project":
 
     st.divider()
 
-    # Footer
-
     render_html("""
     <div style="
         text-align:center;
-        color:#64817C;
-        font-size:12px;
         padding:20px;
-        letter-spacing:1px;
+        color:#789D99;
+        font-size:10px;
+        letter-spacing:2px;
     ">
-        CUSTOMER IQ · CUSTOMER SEGMENTATION PROJECT
+        CUSTOMER IQ · CUSTOMER INTELLIGENCE PLATFORM
     </div>
     """)
